@@ -1,14 +1,12 @@
-from django.contrib.auth.models import AbstractUser
+﻿from django.contrib.auth.models import AbstractUser
 from django.db import models
 
 
 class User(AbstractUser):
 
     class Role(models.TextChoices):
-        SUPERADMIN = "superadmin", "超级管理员"
         ADMIN = "admin", "管理员"
-        ENGINEER = "engineer", "工程师"
-        VIEWER = "viewer", "只读用户"
+        TESTER = "tester", "测试员"
 
     phone = models.CharField(
         max_length=20,
@@ -19,8 +17,8 @@ class User(AbstractUser):
     role = models.CharField(
         max_length=20,
         choices=Role.choices,
-        default=Role.VIEWER,
-        verbose_name="用户角色"
+        default=Role.TESTER,
+        verbose_name="用户权限"
     )
 
     created_at = models.DateTimeField(
