@@ -1,4 +1,6 @@
-﻿from django.conf import settings
+﻿from pathlib import Path
+
+from django.conf import settings
 from django.db import models
 from django.core.exceptions import ValidationError
 
@@ -14,10 +16,10 @@ def validate_plan_file(file):
     extension = Path(file.name).suffix.lower()
 
     if extension not in ALLOWED_PLAN_EXTENSIONS:
-        raise ValidationError("????? PDF?Excel ? Word ???")
+        raise ValidationError("仅支持 PDF、Excel 或 Word 格式的文件。")
 
     if file.size > MAX_PLAN_FILE_SIZE:
-        raise ValidationError("?????????? 20 MB?")
+        raise ValidationError("文件大小不能超过 20 MB。")
 
 
 class WorkOrder(models.Model):
