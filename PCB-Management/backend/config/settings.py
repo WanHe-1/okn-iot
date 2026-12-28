@@ -70,6 +70,7 @@ INSTALLED_APPS = [
     "apps.customers.apps.CustomersConfig",
     "apps.workorders.apps.WorkordersConfig",
     "apps.telemetry.apps.TelemetryConfig",
+    "apps.pcbtest.apps.PcbtestConfig",
 ]
 
 

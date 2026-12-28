@@ -5,8 +5,9 @@
 - **Linux 采集机** 通过网口读取 PCB 传感器数据（支持 TCP 客户端、UDP 监听和内置模拟器），在本机提供 HTTP 接口输出数据，并定时把心跳和数据上报到局域网内的 Django 服务。
 - **Django 后端** 自动注册设备、记录传感器读数、计算 Linux 主机在线状态（默认 15 秒无心跳即离线），提供只读 JSON 接口。
 - **Web 看板** 首页只显示设备编号和一个小终端窗口样式的 Linux 主机在线/离线状态；点击设备后查看实时传感器数据、趋势图和最近记录。页面每 2 秒自动刷新，无需登录，无任何 CDN 或前端构建依赖。
+- **PCB 测试管理页**（`/testing/`）：提供工单表、设备状态表、测试结果表、客户/用户基础资料表，以及“下发工单 / 上内存确认 / 开始 / 中止”控制；测试机台通过网口上报 `pos / no / cells` 状态、按内存条上传测试结果并轮询控制指令。详见第 13 节。
 
-采集端上报接口使用令牌鉴权（`X-Ingest-Token` 或 `Authorization: Bearer`）；页面和只读接口面向同一局域网公开。
+采集端上报接口、测试机台状态/结果/控制回执接口使用令牌鉴权（`X-Ingest-Token` 或 `Authorization: Bearer`）；页面和只读接口面向同一局域网公开。
 
 ---
 
@@ -43,18 +44,22 @@ Web 看板（同局域网任意电脑/手机浏览器）
 ```text
 PCB-Management/
 ├─ agent/
-│  ├─ pcb_agent.py                 Linux 采集代理（仅 Python 3 标准库，无需 pip 安装依赖）
+│  ├─ pcb_agent.py                 Linux 传感器采集代理（仅 Python 3 标准库，无需 pip 安装依赖）
+│  ├─ pcb_tester_sim.py            测试机台模拟器（上报状态、响应控制、按内存条上传结果）
 │  └─ test_pcb_agent.py            采集代理单元测试（解析、TCP/UDP 读取、本机 HTTP、上报载荷）
 ├─ backend/
-│  ├─ apps/telemetry/              新增 Django app：Device / SensorReading / API / 页面 / 清理命令
+│  ├─ apps/telemetry/              传感器监控 app：Device / SensorReading / API / 页面 / 清理命令
+│  ├─ apps/pcbtest/                测试管理 app：TestDevice / TestResult / ControlCommand / API / 页面
+│  ├─ apps/workorders/             工单模型（已扩展状态、下发设备、时间节点）
+│  ├─ apps/customers/              客户模型（客户编号可自动生成）
 │  ├─ config/                      settings.py、urls.py
 │  ├─ requirements.txt             Django、DRF、waitress、whitenoise 等
 │  ├─ manage.py
-│  ├─ db.sqlite3                   已执行全部迁移（含 telemetry.0001_initial）
+│  ├─ db.sqlite3                   已执行全部迁移（telemetry / pcbtest / workorders / customers）
 │  └─ .venv/                       本项目现有虚拟环境（Python 3.12）
 ├─ frontend/
-│  ├─ templates/telemetry/         base.html、dashboard.html、device_detail.html
-│  └─ static/telemetry/            css/app.css、js/dashboard.js、js/device.js、favicon.svg
+│  ├─ templates/telemetry/         base.html、dashboard.html、device_detail.html、testing.html
+│  └─ static/telemetry/            css/app.css、js/dashboard.js、js/device.js、js/testing.js、favicon.svg
 ├─ deployment/
 │  ├─ server.env.example           后端环境变量示例
 │  ├─ agent.env.example            采集端环境变量示例
@@ -135,6 +140,22 @@ $env:PCB_LOCATION = "A 车间 3 号工位"
 ```
 
 > 正式在 Linux 采集机上使用时，`--backend-url` 要改成运行后端电脑的局域网 IP，例如 `http://192.168.1.10:8000`，并确保两台机器在同一局域网、后端端口已放行。
+
+### 3.3 测试管理仿真（工单 / 设备状态 / 测试结果 / 控制）
+
+保持后端运行，再开一个 PowerShell 窗口启动测试机台模拟器（仅标准库）：
+
+```powershell
+cd C:\myself\okn-iot\okn-iot\PCB-Management\agent
+..\backend\.venv\Scripts\python.exe pcb_tester_sim.py `
+  --backend-url http://127.0.0.1:8000 `
+  --device-id SIM-TESTER-01 --pos SZ --cabinet-no WH-01 --platform SIM-PCB --no 123
+```
+
+1. 浏览器打开 <http://127.0.0.1:8000/testing/>，设备状态表大约 2 秒内出现 `SIM-TESTER-01`。
+2. 在页面“基础资料”中展开“新增客户”“新增用户”，再填写“新增工单”，创建一条工单。
+3. 在“测试控制”选择测试设备和工单，依次点击 **下发工单 → 上内存确认 → 开始**；模拟器轮询到指令后回执，状态变为运行中，并在几秒后按内存条上传测试结果，测试结果表随之出现记录。
+4. 点击 **中止** 后工单变为已中止，设备恢复空闲；再次下发同一工单可重新开始。也可以直接调用第 13 节的 HTTP 接口进行联调。
 
 ---
 
@@ -554,9 +575,9 @@ curl -X POST http://192.168.1.10:8000/api/v1/telemetry/ingest/ \
 ## 10. 测试
 
 ```powershell
-# 后端测试（15 个：接口、鉴权、页面渲染、在线/离线判定、清理命令等）
+# 后端测试（31 个：传感器监控 15 个 + 测试管理 16 个：状态上报、控制流程、结果上传、基础资料、页面渲染等）
 cd C:\myself\okn-iot\okn-iot\PCB-Management\backend
-.\.venv\Scripts\python.exe manage.py test apps.telemetry -v 2
+.\.venv\Scripts\python.exe manage.py test apps.telemetry apps.pcbtest -v 2
 .\.venv\Scripts\python.exe manage.py check
 
 # 采集代理测试（14 个：解析、模拟器、TCP/UDP 读取线程、本机 HTTP 接口、上报载荷）
@@ -582,6 +603,12 @@ Linux 下将解释器路径换成 `backend/.venv/bin/python` 即可。测试使�
 | 时间显示相差数小时 | 后端以 UTC 存储时间（`USE_TZ=True`，时区 `Asia/Shanghai`），页面用浏览器本地时区显示；上报的 `timestamp` 不带时区时按 `Asia/Shanghai` 解释。若仍不对，检查采集机/服务器系统时区 |
 | 想删除某台测试设备 | 在 `/admin/` 的“采集设备”中删除（会级联删除其读数）；或 `manage.py shell -c "from apps.telemetry.models import Device; Device.objects.filter(device_id='XXX').delete()"` |
 | 端口 8000 被占用 | `start_server.ps1 -Port 8001` 或修改 `.ps1/.sh`/systemd 中监听端口，同时更新采集端 `PCB_BACKEND_URL` 与访问地址 |
+| `/testing/` 设备状态表为空或设备离线 | 测试机台/模拟器是否在向 `POST /api/v1/testing/device-status/` 上报并返回 200；检查 `PCB_BACKEND_URL`、令牌、采集机与服务器是否互通；设备超过 `PCB_DEVICE_OFFLINE_SECONDS` 未上报会显示离线 |
+| 测试控制按钮报“请先下发工单”“请先完成上内存确认”等 | 控制有顺序要求：先选择设备与工单点击下发工单，再点击上内存确认，最后才能开始；设备正在执行工单时需先中止才能重新下发；`中止` 只对执行中的工单有效 |
+| 下发后模拟器/机台未执行指令 | 机台需要用 `GET /api/v1/testing/devices/<device_key>/control/` 轮询待执行指令并调用 `/control/ack/` 回执；控制指令会一直保持 `pending` 直到机台回执；在 `/admin/` 的“控制指令”中可查看状态 |
+| 测试结果表为空 | 确认状态上报已注册对应工单和设备标识；上传接口 `POST /api/v1/testing/results/` 需要携带 `work_order_id`，每条结果至少包含 `dimm_no` 或 `serial_number`；返回 201 后刷新页面 |
+| 测试结果报“未知的测试结果状态” | `status/result` 支持 `pass`、`fail`、`error`、`skipped`、`running` 及中文“通过/失败/异常/跳过/测试中”等别名 |
+| 工单测试计划文件打不开 | 计划文件保存在 `backend/media/workorder_plans/`，页面通过 `/api/v1/testing/workorders/<id>/plan/` 下载；确认文件已上传且进程有读取权限；文件格式仅支持 PDF/Excel/Word，≤20 MB |
 
 ---
 
@@ -594,3 +621,161 @@ Linux 下将解释器路径换成 `backend/.venv/bin/python` 即可。测试使�
 - **安全范围**：面向可信局域网。页面和只读 API 无登录；上报接口有令牌校验；Django Admin 仍使用原有账号登录。不要直接暴露到公网。
 - **轮询刷新**：页面轮询间隔固定为 2 秒（`frontend/static/telemetry/js/dashboard.js`、`device.js` 顶部的 `POLL_INTERVAL_MS`），属于前端静态文件。修改前端文件后：开发模式（`DJANGO_DEBUG=true`）直接刷新浏览器即可；正式模式（`DJANGO_DEBUG=false`）需要重新执行 `collectstatic`（`start_server.ps1` / `start_server.sh` / systemd 服务启动时会自动执行）并刷新浏览器缓存。
 - **已知限制**：采集代理不直接访问串口设备（通过 TCP/UDP/串口服务器接入）；趋势图只绘制数值型指标；页面不提供历史数据导出（可直接调用 API 或查后台）。
+
+---
+
+## 13. PCB 测试管理（工单 / 设备状态 / 测试结果 / 控制）
+
+页面地址：<http://<服务器IP>:8000/testing/>，顶部导航可在“传感器监控”和“测试管理”之间切换。页面每 2 秒轮询 `/api/v1/testing/overview/`，包含：
+
+- **工单表**：工单ID、工单编号、工单名称、测试计划文件（可下载）、客户ID、客户名称、创建人、创建日期、状态、下发设备。
+- **设备状态表**：设备标识、位置、机柜号、IP、平台、站号、在线状态、运行状态、内存温度、环温温度、内存在位状态、当前测试项、流程 / 当前工单。
+- **测试结果表**：结果ID、工单ID、工单、设备、单元、内存条编号、序列号、测试项、结果、测试时间、说明 / 详情。
+- **基础资料**：客户表（客户ID / 客户名称等）、用户表（用户ID / 名称 / 手机号 / 邮箱 / 权限；密码加密保存且不在页面/接口回显），以及新增客户、新增用户、新增工单（含测试计划文件上传）表单。
+- **测试控制**：选择测试设备与工单后执行“下发工单”“上内存确认”“开始”“中止”。
+
+### 13.1 数据模型
+
+| 模型 | 位置 | 主要字段 |
+| --- | --- | --- |
+| 客户 `Customer` | `apps.customers`（已有） | `id`、`name`；保留 `code`（页面只要求名称，留空自动生成 `CUST-YYYYMMDD-XXXX`）、联系人、电话、邮箱等 |
+| 用户 `User` | `apps.accounts`（已有） | `id`、`username`（页面显示为“名称”）、`password`（Django 加密哈希，不回显）、`phone`、`email`、`role`（`admin` 管理员 / `tester` 测试员） |
+| 工单 `WorkOrder` | `apps.workorders`（已扩展） | `id`、`code`（留空自动生成 `WO-YYYYMMDD-XXXX`）、`name`、`plan_file`、`customer`、`creator`、`created_at`；新增 `status`、`dispatched_device`、`dispatched_at`、`started_at`、`finished_at` |
+| 设备状态 `TestDevice` | `apps.pcbtest` | `device_key`、`position`、`cabinet_no`、`ip`、`platform`、`station_no`、`run_status`、`dimm_temperature`、`chamber_temperature`、`dimm_present`、`current_item`、`cells`、`last_seen`、`work_order`、`process_status`、`memory_confirmed` |
+| 测试结果 `TestResult` | `apps.pcbtest` | `work_order`、`device`、`cell_no`、`dimm_no`、`serial_number`、`status`、`test_item`、`metrics`、`message`、`recorded_at`、`uploaded_at` |
+| 控制指令 `ControlCommand` | `apps.pcbtest` | `device`、`work_order`、`action`、`status`、`payload`、`message`、`delivered_at`、`acked_at`、`created_at` |
+
+工单状态：`draft` 待下发 → `dispatched` 已下发 → `memory_confirmed` 内存已确认 → `running` 测试中，可进入 `aborted` 已中止/`completed` 已完成（`completed` 预留给后续结果汇总流程）。设备在线判定复用 `PCB_DEVICE_OFFLINE_SECONDS`（默认 15 秒）。
+
+### 13.2 设备状态上报：`POST /api/v1/testing/device-status/`
+
+请求头：`Content-Type: application/json`，`X-Ingest-Token: <PCB_INGEST_TOKEN>`（或 `Authorization: Bearer <token>`）。
+
+```json
+{
+  "device_id": "SIM-TESTER-01",
+  "pos": "SZ",
+  "cabinet_no": "WH-01",
+  "ip": "192.168.1.50",
+  "platform": "PCB-A",
+  "no": 123,
+  "cells": [
+    {
+      "cellNo": 0,
+      "st": "running",
+      "dimmtemp": [45.2, 46.1],
+      "chambertemp": [25.0, 25.4],
+      "dimmPreset": [1, 1, 0, 1],
+      "testingItem": "MARCH-C"
+    },
+    {
+      "cellNo": 1,
+      "st": "idle",
+      "dimmtemp": [40.5],
+      "chambertemp": [24.8],
+      "dimmPreset": [1, 0],
+      "testingItem": ""
+    }
+  ]
+}
+```
+
+字段映射：
+
+| 协议字段 | 页面/模型字段 | 说明 |
+| --- | --- | --- |
+| `device_id` | `device_key` 设备标识 | 可省略；省略时自动生成 `{pos}-{no}`（空白替换为 `-`），例如 `SZ-123`；建议显式传入 |
+| `pos` | 位置 `position` | 字符串或字符串数组（数组按 ` / ` 拼接）；别名 `position` / `location` |
+| `cabinet_no` | 机柜号 `cabinet_no` | 别名 `cabinet` / `cabinetNo` / `rack` |
+| `ip` | IP `ip` | 省略时使用请求来源 IP |
+| `platform` | 平台 `platform` | — |
+| `no` | 站号 `station_no` | 别名 `station_no` / `stationNo` / `station` |
+| `cells` | 单元状态 `cells` + 汇总字段 | 最多 64 个单元；每个单元字段见下表 |
+
+单元 `cells[]` 字段：
+
+| 字段 | 别名 | 说明 |
+| --- | --- | --- |
+| `cellNo` | `cell_no` / `no` | 单元编号 |
+| `st` | `status` / `state` | `die` / `idle` / `running`；顶层 `run_status` 缺省时按“任一 running → running，否则任一 idle → idle，否则 die”汇总 |
+| `dimmtemp` | `dimm_temp` / `dimmTemp` | 内存温度数组（数字或 null） |
+| `chambertemp` | `chamber_temp` / `chamberTemp` | 环温温度数组 |
+| `dimmPreset` | `dimm_preset` / `dimmPresence` | 内存在位数组（非零/true 记为在位；页面统计如 `Cell 0: 3/4 在位`） |
+| `testingItem` | `testing_item` / `currentItem` | 当前测试项；多个单元去重后用 ` / ` 拼接为页面“当前测试项” |
+
+- 每次上报刷新 `last_seen`，设备不存在时自动注册。
+- 页面表格显示 `内存温度` 形如 `Cell 0: 45.2 / 46.1 °C；Cell 1: 40.5 °C`，`环温温度` 同理；`run_status` 的页面中文：`running=运行中`、`idle=空闲`、`die=已停止`。
+- 响应示例：`{"ok": true, "created": true, "device": {...序列化状态...}, "server_time": "..."}`。
+- 校验失败返回 400 `{"detail": "..."}`；令牌错误 401。
+
+### 13.3 控制：`POST /api/v1/testing/control/`
+
+页面按钮与测试机台控制共用同一个接口。请求体：
+
+```json
+{"action": "dispatch", "device_id": "SIM-TESTER-01", "work_order_id": 1}
+```
+
+| `action` | 必填参数 | 状态变化与约束 |
+| --- | --- | --- |
+| `dispatch` 下发工单 | `device_id`、`work_order_id` | 设备当前没有未完成工单、工单不在其它设备执行中；将设备绑定工单，`process_status=dispatched`、`memory_confirmed=false`，工单 `status=dispatched`，重置开始/结束时间 |
+| `confirm_memory` 上内存确认 | `device_id` | 需要已下发且尚未开始/中止；设置 `memory_confirmed=true`、`process_status=memory_confirmed`、工单 `status=memory_confirmed` |
+| `start` 开始 | `device_id` | 需要已下发且已完成“上内存确认”；设置 `process_status=running`、工单 `status=running` 并记录 `started_at` |
+| `abort` 中止 | `device_id` | 需要设备当前处于已下发/内存已确认/测试中；设置 `process_status=aborted`、`memory_confirmed=false`，工单 `status=aborted` 并记录 `finished_at`；中止后可重新下发同一工单 |
+
+- 每次动作都会生成一条 `ControlCommand`（`action`、`payload`、`status=pending`），成功响应：`{"ok": true, "message": "...", "device": {...}, "work_order": {...}, "command": {...}}`；不满足顺序或参数错误返回 400/404 `{"detail": "..."}`。
+- **测试机台轮询指令**（令牌鉴权）：
+  - `GET /api/v1/testing/devices/<device_key>/control/`：返回设备状态及所有 `pending` 指令（首次返回时记录 `delivered_at`），指令在回执前会持续返回。
+  - `POST /api/v1/testing/devices/<device_key>/control/ack/`：请求体 `{"command_id": 1, "status": "acked", "message": "已执行"}`，`status` 为 `acked` 或 `failed`。
+
+### 13.4 测试结果上传：`POST /api/v1/testing/results/`
+
+请求头同样需要令牌。按内存条上传，`work_order_id` 必填；设备标识建议同时传入（不存在时自动创建最小设备记录）：
+
+```bash
+curl -X POST http://192.168.1.10:8000/api/v1/testing/results/ \
+  -H "Content-Type: application/json" \
+  -H "X-Ingest-Token: pcb-local-dev-token-2026" \
+  -d '{
+    "work_order_id": 1,
+    "device_id": "SIM-TESTER-01",
+    "results": [
+      {"cell_no": 0, "dimm_no": "C0-DIMM0", "serial_number": "SN001", "status": "pass", "test_item": "MARCH-C", "metrics": {"errors": 0}},
+      {"cell_no": 0, "dimm_no": "C0-DIMM1", "serial_number": "SN002", "status": "fail", "test_item": "MARCH-C", "message": "bit error"}
+    ]
+  }'
+```
+
+- 每条结果必须包含 `dimm_no`（内存条编号/槽位，别名 `dimmNo`/`dimm`/`slot`/`dimm_slot`）或 `serial_number`（别名 `serial`/`sn`/`serialNumber`）之一。
+- `status`/`result` 支持 `pass`、`fail`、`error`、`skipped`、`running`，以及 `passed/ok/success/通过/成功/合格`、`failed/ng/失败/不通过`、`异常/错误`、`跳过` 等别名；缺省为 `running`。
+- 可选字段：`cell_no`/`cellNo`/`cell`、`test_item`/`testingItem`/`item`、`recorded_at`/`timestamp`/`time`（ISO 8601）、`metrics`/`detail`/`details`（JSON 对象，≤32 KB）、`message`/`remark`/`note`。
+- 也支持省略 `results` 数组，直接在顶层传单条结果（`dimm_no`、`serial_number`、`status` 等）。
+- 单次最多 500 条；成功返回 201：`{"ok": true, "work_order_id": 1, "count": 2, "created": [...], "server_time": "..."}`；校验失败 400，工单不存在 404，令牌错误 401。
+- 公开只读查询：`GET /api/v1/testing/results/?work_order_id=1&device_id=SIM-TESTER-01&limit=100`（`limit` 1-500）；`/api/v1/testing/results/ingest/` 为 POST 上传的别名。
+
+### 13.5 基础资料与概览接口（页面使用，局域网公开）
+
+| 方法与路径 | 说明 |
+| --- | --- |
+| `GET /api/v1/testing/overview/` | 页面轮询总览：`workorders`、`devices`、`results`（最近 100 条）、`customers`、`users`（不含密码）、`commands`（最近 20 条）、`summary`、`server_time` |
+| `GET/POST /api/v1/testing/customers/` | 客户列表 / 新增客户：`{"name": "华为", "contact_person": "...", "phone": "...", "email": "..."}`；`code` 可省略自动生成 |
+| `GET/POST /api/v1/testing/users/` | 用户列表 / 新增用户：`{"name": "tester1", "password": "secret", "phone": "...", "email": "...", "role": "tester"}`；`name` 映射到 `username`；返回不包含密码 |
+| `PATCH /api/v1/testing/users/<id>/` | 修改用户名称、手机号、邮箱、权限、启用状态，传 `password` 时重设密码 |
+| `GET/POST /api/v1/testing/workorders/` | 工单列表 / 新增工单（JSON 或 multipart 表单）：`name`、`customer_id`、可选 `creator_id`（不传时取当前登录用户或默认管理员）、可选 `code`、`plan_file`（PDF/Excel/Word，≤20 MB）；plan 文件校验失败返回 400 |
+| `GET /api/v1/testing/workorders/<id>/plan/` | 下载工单测试计划文件 |
+
+> 测试管理页面与上述管理/控制接口沿用“可信局域网无需登录”的访问方式，便于车间看板直接操作；`device-status`、`results` 的 POST、设备控制轮询/回执需要 `PCB_INGEST_TOKEN`。不要把 8000 端口直接暴露到公网；如需外网访问请在前方加带认证的反向代理。
+
+### 13.6 测试机台模拟器（`agent/pcb_tester_sim.py`）
+
+仅使用 Python 3 标准库，可在 Linux 采集机或任意测试电脑运行：
+
+```bash
+python3 agent/pcb_tester_sim.py \
+  --backend-url http://192.168.1.10:8000 \
+  --token pcb-local-dev-token-2026 \
+  --device-id SIM-TESTER-01 \
+  --pos SZ --cabinet-no WH-01 --platform SIM-PCB --no 123
+```
+
+模拟器行为：每 `--interval`（默认 2 秒）上报一次状态；轮询控制指令并自动回执；收到 `dispatch` 记录工单，`confirm_memory` 将内存在位设为在位，`start` 将单元状态设为 `running` 并在 `--result-delay`（默认 4 秒）后按内存条上传一批测试结果（默认全部 `pass`，可用 `--fail-dimm 1-1` 模拟某条失败），`abort` 恢复空闲并停止测试。支持的常用环境变量：`PCB_BACKEND_URL`、`PCB_INGEST_TOKEN`、`PCB_TEST_DEVICE_ID`、`PCB_TEST_POS`、`PCB_TEST_CABINET_NO`、`PCB_TEST_PLATFORM`、`PCB_TEST_STATION_NO`、`PCB_TEST_IP`、`PCB_TEST_INTERVAL`、`PCB_TEST_RESULT_DELAY`、`PCB_SIM_FAIL_DIMM`，查看全部参数：`python3 agent/pcb_tester_sim.py --help`。

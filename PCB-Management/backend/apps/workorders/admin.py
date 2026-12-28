@@ -9,6 +9,8 @@ class WorkOrderAdmin(admin.ModelAdmin):
         "code",
         "name",
         "customer",
+        "status",
+        "dispatched_device",
         "creator",
         "created_at",
     )
@@ -21,6 +23,7 @@ class WorkOrderAdmin(admin.ModelAdmin):
     )
 
     list_filter = (
+        "status",
         "customer",
         "created_at",
     )

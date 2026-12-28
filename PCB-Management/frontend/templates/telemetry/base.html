@@ -19,9 +19,15 @@
           <small>Linux 采集节点 · 局域网实时看板</small>
         </span>
       </a>
-      <div class="topbar-chip" title="页面每 2 秒自动向后端请求最新数据">
-        <span class="topbar-dot" aria-hidden="true"></span>
-        <span>每 2 秒自动刷新</span>
+      <div class="topbar-actions">
+        <nav class="topbar-nav" aria-label="页面导航">
+          <a href="{% url 'telemetry:dashboard' %}" class="{% if request.resolver_match.app_name != 'pcbtest' %}is-active{% endif %}">传感器监控</a>
+          <a href="{% url 'pcbtest:testing-page' %}" class="{% if request.resolver_match.app_name == 'pcbtest' %}is-active{% endif %}">测试管理</a>
+        </nav>
+        <div class="topbar-chip" title="页面每 2 秒自动向后端请求最新数据">
+          <span class="topbar-dot" aria-hidden="true"></span>
+          <span>每 2 秒自动刷新</span>
+        </div>
       </div>
     </header>
 

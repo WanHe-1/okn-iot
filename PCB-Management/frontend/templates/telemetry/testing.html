@@ -1,0 +1,323 @@
+{% extends "telemetry/base.html" %}
+{% load static %}
+
+{% block title %}PCB 测试管理{% endblock %}
+{% block page_name %}testing{% endblock %}
+{% block page_attrs %}data-overview-url="/api/v1/testing/overview/" data-control-url="/api/v1/testing/control/" data-customers-url="/api/v1/testing/customers/" data-users-url="/api/v1/testing/users/" data-workorders-url="/api/v1/testing/workorders/"{% endblock %}
+
+{% block content %}
+<section class="hero">
+  <div class="hero-copy">
+    <p class="eyebrow">测试管理</p>
+    <h1>PCB 测试任务看板</h1>
+    <p class="hero-lead">工单下发、上内存确认、开始与中止控制，以及测试设备状态与按内存条上传的测试结果，全部在这一页实时汇总。</p>
+  </div>
+
+  <div class="summary-grid summary-grid-4" aria-label="测试数据汇总">
+    <div class="summary-card">
+      <span class="summary-label">工单总数</span>
+      <strong id="sum-orders">–</strong>
+    </div>
+    <div class="summary-card summary-card-online">
+      <span class="summary-label"><i aria-hidden="true"></i>在线设备</span>
+      <strong id="sum-devices-online">–</strong>
+    </div>
+    <div class="summary-card">
+      <span class="summary-label">测试结果</span>
+      <strong id="sum-results">–</strong>
+    </div>
+    <div class="summary-card summary-card-offline">
+      <span class="summary-label">失败结果</span>
+      <strong id="sum-results-failed">–</strong>
+    </div>
+  </div>
+</section>
+
+<div id="testing-error" class="error-banner" role="alert" hidden></div>
+
+<section class="panel control-panel" aria-labelledby="control-title">
+  <div class="panel-head">
+    <div>
+      <p class="eyebrow">Control</p>
+      <h2 id="control-title">测试控制</h2>
+    </div>
+    <span id="testing-updated" class="panel-note">正在连接后端…</span>
+  </div>
+  <div class="control-grid">
+    <label class="field">
+      <span>测试设备</span>
+      <select id="control-device" aria-label="选择测试设备">
+        <option value="">暂无设备上报</option>
+      </select>
+    </label>
+    <label class="field">
+      <span>工单</span>
+      <select id="control-workorder" aria-label="选择工单">
+        <option value="">暂无工单</option>
+      </select>
+    </label>
+    <div class="control-buttons" role="group" aria-label="测试控制动作">
+      <button type="button" class="btn btn-primary" data-control-action="dispatch">下发工单</button>
+      <button type="button" class="btn" data-control-action="confirm_memory">上内存确认</button>
+      <button type="button" class="btn" data-control-action="start">开始</button>
+      <button type="button" class="btn btn-danger" data-control-action="abort">中止</button>
+    </div>
+  </div>
+  <p id="control-feedback" class="form-feedback" role="status" hidden></p>
+</section>
+
+<section class="panel table-panel" aria-labelledby="workorders-title">
+  <div class="panel-head">
+    <div>
+      <p class="eyebrow">Work Orders</p>
+      <h2 id="workorders-title">工单表</h2>
+    </div>
+    <span id="workorders-count" class="panel-note">–</span>
+  </div>
+  <div class="table-scroll table-scroll-tall" id="workorders-scroll">
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>工单ID</th>
+          <th>工单编号</th>
+          <th>工单名称</th>
+          <th>测试计划文件</th>
+          <th>客户ID</th>
+          <th>客户名称</th>
+          <th>创建人</th>
+          <th>创建日期</th>
+          <th>状态</th>
+          <th>下发设备</th>
+        </tr>
+      </thead>
+      <tbody id="workorders-body"></tbody>
+    </table>
+  </div>
+  <div id="workorders-empty" class="empty-inline" hidden>暂无工单。可在下方“基础资料”中新增客户、用户和工单。</div>
+</section>
+
+<section class="panel table-panel" aria-labelledby="devices-title">
+  <div class="panel-head">
+    <div>
+      <p class="eyebrow">Device Status</p>
+      <h2 id="devices-title">设备状态表</h2>
+    </div>
+    <span id="devices-count" class="panel-note">–</span>
+  </div>
+  <div class="table-scroll table-scroll-tall" id="devices-scroll">
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>设备标识</th>
+          <th>位置</th>
+          <th>机柜号</th>
+          <th>IP</th>
+          <th>平台</th>
+          <th>站号</th>
+          <th>在线状态</th>
+          <th>运行状态</th>
+          <th>内存温度</th>
+          <th>环温温度</th>
+          <th>内存在位状态</th>
+          <th>当前测试项</th>
+          <th>流程 / 当前工单</th>
+        </tr>
+      </thead>
+      <tbody id="devices-body"></tbody>
+    </table>
+  </div>
+  <div id="devices-empty" class="empty-inline" hidden>暂无设备状态上报。测试机台向 <code>/api/v1/testing/device-status/</code> 上报后会自动显示。</div>
+</section>
+
+<section class="panel table-panel" aria-labelledby="results-title">
+  <div class="panel-head">
+    <div>
+      <p class="eyebrow">Test Results</p>
+      <h2 id="results-title">测试结果表</h2>
+    </div>
+    <span id="results-count" class="panel-note">–</span>
+  </div>
+  <div class="table-scroll table-scroll-tall" id="results-scroll">
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>结果ID</th>
+          <th>工单ID</th>
+          <th>工单</th>
+          <th>设备</th>
+          <th>单元</th>
+          <th>内存条编号</th>
+          <th>序列号</th>
+          <th>测试项</th>
+          <th>结果</th>
+          <th>测试时间</th>
+          <th>说明 / 详情</th>
+        </tr>
+      </thead>
+      <tbody id="results-body"></tbody>
+    </table>
+  </div>
+  <div id="results-empty" class="empty-inline" hidden>暂无测试结果。测试机台可按内存条向 <code>/api/v1/testing/results/</code> 上传结果。</div>
+</section>
+
+<section class="panel" aria-labelledby="master-title">
+  <div class="panel-head">
+    <div>
+      <p class="eyebrow">Master Data</p>
+      <h2 id="master-title">基础资料</h2>
+    </div>
+    <span class="panel-note">客户 / 用户 / 工单</span>
+  </div>
+
+  <div class="master-grid">
+    <div class="subpanel">
+      <div class="subpanel-head">
+        <h3>客户表</h3>
+        <span id="customers-count" class="panel-note">–</span>
+      </div>
+      <div class="table-scroll table-scroll-short">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>客户ID</th>
+              <th>客户名称</th>
+              <th>客户编号</th>
+              <th>联系人</th>
+              <th>电话</th>
+            </tr>
+          </thead>
+          <tbody id="customers-body"></tbody>
+        </table>
+      </div>
+      <div id="customers-empty" class="empty-inline" hidden>暂无客户。</div>
+      <details class="quick-form">
+        <summary>新增客户</summary>
+        <form id="customer-form" class="inline-form">
+          <label class="field">
+            <span>客户名称</span>
+            <input type="text" name="name" maxlength="150" required placeholder="例如：华为">
+          </label>
+          <div class="form-row">
+            <label class="field">
+              <span>联系人</span>
+              <input type="text" name="contact_person" maxlength="100">
+            </label>
+            <label class="field">
+              <span>电话</span>
+              <input type="text" name="phone" maxlength="30">
+            </label>
+          </div>
+          <label class="field">
+            <span>邮箱</span>
+            <input type="email" name="email" maxlength="254">
+          </label>
+          <div class="form-actions">
+            <button type="submit" class="btn btn-primary">保存客户</button>
+            <span class="form-feedback" data-form-feedback hidden></span>
+          </div>
+        </form>
+      </details>
+    </div>
+
+    <div class="subpanel">
+      <div class="subpanel-head">
+        <h3>用户表</h3>
+        <span id="users-count" class="panel-note">–</span>
+      </div>
+      <div class="table-scroll table-scroll-short">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>用户ID</th>
+              <th>名称</th>
+              <th>手机号</th>
+              <th>邮箱</th>
+              <th>权限</th>
+            </tr>
+          </thead>
+          <tbody id="users-body"></tbody>
+        </table>
+      </div>
+      <div id="users-empty" class="empty-inline" hidden>暂无用户。</div>
+      <p class="form-note">密码仅用于登录校验，以加密形式保存，页面和接口不回显密码。</p>
+      <details class="quick-form">
+        <summary>新增用户</summary>
+        <form id="user-form" class="inline-form">
+          <div class="form-row">
+            <label class="field">
+              <span>名称</span>
+              <input type="text" name="name" maxlength="150" required placeholder="登录账号">
+            </label>
+            <label class="field">
+              <span>密码</span>
+              <input type="password" name="password" maxlength="128" required autocomplete="new-password">
+            </label>
+          </div>
+          <div class="form-row">
+            <label class="field">
+              <span>手机号</span>
+              <input type="text" name="phone" maxlength="20">
+            </label>
+            <label class="field">
+              <span>邮箱</span>
+              <input type="email" name="email" maxlength="254">
+            </label>
+          </div>
+          <label class="field">
+            <span>权限</span>
+            <select name="role">
+              <option value="tester">测试员</option>
+              <option value="admin">管理员</option>
+            </select>
+          </label>
+          <div class="form-actions">
+            <button type="submit" class="btn btn-primary">保存用户</button>
+            <span class="form-feedback" data-form-feedback hidden></span>
+          </div>
+        </form>
+      </details>
+    </div>
+  </div>
+
+  <div class="subpanel subpanel-wide">
+    <div class="subpanel-head">
+      <h3>新增工单</h3>
+      <span class="panel-note">测试计划文件支持 PDF / Excel / Word，最大 20 MB</span>
+    </div>
+    <form id="workorder-form" class="inline-form inline-form-wide">
+      <div class="form-row form-row-3">
+        <label class="field">
+          <span>工单名称</span>
+          <input type="text" name="name" maxlength="150" required placeholder="例如：内存老化测试">
+        </label>
+        <label class="field">
+          <span>所属客户</span>
+          <select name="customer_id" id="workorder-customer" required>
+            <option value="">请先新增客户</option>
+          </select>
+        </label>
+        <label class="field">
+          <span>创建人</span>
+          <select name="creator_id" id="workorder-creator">
+            <option value="">默认管理员</option>
+          </select>
+        </label>
+      </div>
+      <div class="form-row">
+        <label class="field">
+          <span>测试计划文件</span>
+          <input type="file" name="plan_file" accept=".pdf,.xlsx,.xls,.docx,.doc">
+        </label>
+        <div class="form-actions">
+          <button type="submit" class="btn btn-primary">创建工单</button>
+          <span class="form-feedback" data-form-feedback hidden></span>
+        </div>
+      </div>
+    </form>
+  </div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script src="{% static 'telemetry/js/testing.js' %}" defer></script>
+{% endblock %}

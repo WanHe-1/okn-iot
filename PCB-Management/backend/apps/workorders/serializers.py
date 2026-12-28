@@ -13,12 +13,22 @@ class WorkOrderSerializer(serializers.ModelSerializer):
             "plan_file",
             "customer",
             "creator",
+            "status",
+            "dispatched_device",
+            "dispatched_at",
+            "started_at",
+            "finished_at",
             "created_at",
             "updated_at",
         ]
         read_only_fields = [
             "id",
             "creator",
+            "status",
+            "dispatched_device",
+            "dispatched_at",
+            "started_at",
+            "finished_at",
             "created_at",
             "updated_at",
         ]

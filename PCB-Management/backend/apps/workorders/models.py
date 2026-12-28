@@ -1,8 +1,10 @@
-﻿from pathlib import Path
+﻿import secrets
+from pathlib import Path
 
 from django.conf import settings
 from django.db import models
 from django.core.exceptions import ValidationError
+from django.utils import timezone
 
 
 ALLOWED_PLAN_EXTENSIONS = {
@@ -24,9 +26,18 @@ def validate_plan_file(file):
 
 class WorkOrder(models.Model):
 
+    class Status(models.TextChoices):
+        DRAFT = "draft", "待下发"
+        DISPATCHED = "dispatched", "已下发"
+        MEMORY_CONFIRMED = "memory_confirmed", "内存已确认"
+        RUNNING = "running", "测试中"
+        ABORTED = "aborted", "已中止"
+        COMPLETED = "completed", "已完成"
+
     code = models.CharField(
         max_length=50,
         unique=True,
+        blank=True,
         verbose_name="工单编号"
     )
 
@@ -62,6 +73,34 @@ class WorkOrder(models.Model):
         verbose_name="创建日期"
     )
 
+    status = models.CharField(
+        max_length=24,
+        choices=Status.choices,
+        default=Status.DRAFT,
+        verbose_name="工单状态"
+    )
+
+    dispatched_device = models.ForeignKey(
+        "pcbtest.TestDevice",
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="work_orders",
+        verbose_name="下发设备"
+    )
+
+    dispatched_at = models.DateTimeField(
+        null=True, blank=True, verbose_name="下发时间"
+    )
+
+    started_at = models.DateTimeField(
+        null=True, blank=True, verbose_name="开始测试时间"
+    )
+
+    finished_at = models.DateTimeField(
+        null=True, blank=True, verbose_name="结束时间"
+    )
+
     updated_at = models.DateTimeField(
         auto_now=True,
         verbose_name="更新时间"
@@ -71,6 +110,19 @@ class WorkOrder(models.Model):
         verbose_name = "工单"
         verbose_name_plural = "工单"
         ordering = ["-created_at"]
+
+    def save(self, *args, **kwargs):
+        if not (self.code or "").strip():
+            prefix = f"WO-{timezone.localdate():%Y%m%d}"
+            while True:
+                candidate = f"{prefix}-{secrets.token_hex(2).upper()}"
+                exists = WorkOrder.objects.filter(code=candidate)
+                if self.pk:
+                    exists = exists.exclude(pk=self.pk)
+                if not exists.exists():
+                    self.code = candidate
+                    break
+        super().save(*args, **kwargs)
 
     def __str__(self):
         return f"{self.code} - {self.name}"

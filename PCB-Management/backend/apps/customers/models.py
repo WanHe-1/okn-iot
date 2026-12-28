@@ -1,4 +1,7 @@
-﻿from django.db import models
+﻿import secrets
+
+from django.db import models
+from django.utils import timezone
 
 
 class Customer(models.Model):
@@ -11,6 +14,7 @@ class Customer(models.Model):
     code = models.CharField(
         max_length=50,
         unique=True,
+        blank=True,
         verbose_name="客户编号"
     )
 
@@ -60,6 +64,19 @@ class Customer(models.Model):
         verbose_name = "客户"
         verbose_name_plural = "客户"
         ordering = ["-created_at"]
+
+    def save(self, *args, **kwargs):
+        if not (self.code or "").strip():
+            prefix = f"CUST-{timezone.localdate():%Y%m%d}"
+            while True:
+                candidate = f"{prefix}-{secrets.token_hex(2).upper()}"
+                exists = Customer.objects.filter(code=candidate)
+                if self.pk:
+                    exists = exists.exclude(pk=self.pk)
+                if not exists.exists():
+                    self.code = candidate
+                    break
+        super().save(*args, **kwargs)
 
     def __str__(self):
         return f"{self.code} - {self.name}"
