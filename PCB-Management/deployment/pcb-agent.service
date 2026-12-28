@@ -1,0 +1,23 @@
+[Unit]
+Description=PCB Sensor Linux Agent (LAN telemetry collector)
+Documentation=file:///opt/pcb-monitor/README.md
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=/opt/pcb-monitor/agent
+EnvironmentFile=/etc/pcb-agent/agent.env
+ExecStart=/usr/bin/python3 /opt/pcb-monitor/agent/pcb_agent.py
+Restart=always
+RestartSec=3
+
+# 以临时系统用户运行，无需预先创建账号，也不需要对 /opt 有写权限。
+DynamicUser=yes
+NoNewPrivileges=yes
+ProtectSystem=full
+ProtectHome=yes
+PrivateTmp=yes
+
+[Install]
+WantedBy=multi-user.target

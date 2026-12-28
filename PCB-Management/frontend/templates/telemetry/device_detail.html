@@ -1,0 +1,111 @@
+{% extends "telemetry/base.html" %}
+{% load static %}
+
+{% block title %}设备 {{ device_id }} · PCB 传感器监控{% endblock %}
+{% block page_name %}device{% endblock %}
+{% block page_attrs %}data-device-id="{{ device_id }}" data-api-url="{% url 'telemetry:api-device-detail' device_id=device_id %}"{% endblock %}
+
+{% block content %}
+<section class="detail-hero">
+  <div class="detail-heading">
+    <a class="back-link" href="{% url 'telemetry:dashboard' %}">
+      <span aria-hidden="true">←</span> 返回设备列表
+    </a>
+    <p class="eyebrow">采集节点详情</p>
+    <h1 id="device-title">{{ device_id }}</h1>
+    <p id="device-subtitle" class="detail-subtitle">正在读取设备信息…</p>
+  </div>
+
+  <div id="detail-status-window" class="status-window detail-status is-loading" aria-live="polite">
+    <div class="status-window-bar" aria-hidden="true">
+      <span></span><span></span><span></span><em>host-status</em>
+    </div>
+    <div class="status-window-body">
+      <span class="status-led" aria-hidden="true"></span>
+      <div class="status-copy">
+        <strong>正在连接后端…</strong>
+        <small>请稍候</small>
+      </div>
+      <span class="status-code">SYNC</span>
+    </div>
+  </div>
+</section>
+
+<div id="detail-error" class="error-banner" role="alert" hidden></div>
+
+<section id="detail-content" class="detail-content" hidden>
+  <div class="info-grid">
+    <div class="info-card">
+      <span class="info-label">最后心跳</span>
+      <strong id="info-last-seen">–</strong>
+      <small id="info-last-seen-abs">–</small>
+    </div>
+    <div class="info-card">
+      <span class="info-label">最近采集</span>
+      <strong id="info-last-data">–</strong>
+      <small id="info-last-data-abs">–</small>
+    </div>
+    <div class="info-card">
+      <span class="info-label">来源 IP</span>
+      <strong id="info-last-ip">–</strong>
+      <small>Linux 采集机上报地址</small>
+    </div>
+    <div class="info-card">
+      <span class="info-label">最近记录</span>
+      <strong id="info-readings-count">–</strong>
+      <small id="info-limit-hint">详情页最多展示最近 60 条</small>
+    </div>
+  </div>
+
+  <section class="panel" aria-labelledby="metrics-title">
+    <div class="panel-head">
+      <div>
+        <p class="eyebrow">实时数据</p>
+        <h2 id="metrics-title">当前传感器数据</h2>
+      </div>
+      <span id="latest-time" class="panel-note">等待数据上报…</span>
+    </div>
+    <div id="metric-grid" class="metric-grid">
+      <div class="loading-state loading-state-inline">
+        <span class="spinner" aria-hidden="true"></span>
+        <span>正在加载传感器数据…</span>
+      </div>
+    </div>
+  </section>
+
+  <section class="panel" aria-labelledby="chart-title">
+    <div class="panel-head">
+      <div>
+        <p class="eyebrow">趋势</p>
+        <h2 id="chart-title">数据趋势</h2>
+      </div>
+      <div id="metric-tabs" class="metric-tabs" role="tablist" aria-label="选择要查看趋势的指标"></div>
+    </div>
+    <div class="chart-wrap">
+      <canvas id="trend-chart" role="img" aria-label="传感器数据趋势图"></canvas>
+      <div id="chart-empty" class="chart-empty" hidden>暂无可绘制的数值数据</div>
+    </div>
+  </section>
+
+  <section class="panel" aria-labelledby="history-title">
+    <div class="panel-head">
+      <div>
+        <p class="eyebrow">历史</p>
+        <h2 id="history-title">最近数据记录</h2>
+      </div>
+      <span id="readings-count" class="panel-note">–</span>
+    </div>
+    <div id="table-wrapper" class="table-scroll">
+      <table class="data-table" id="readings-table">
+        <thead></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+    <div id="table-empty" class="empty-inline" hidden>暂无采集记录，等待 Linux 采集节点上报数据。</div>
+  </section>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script src="{% static 'telemetry/js/device.js' %}" defer></script>
+{% endblock %}

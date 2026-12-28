@@ -13,19 +13,42 @@ https://docs.djangoproject.com/en/5.2/ref/settings/
 from pathlib import Path
 import os
 
+
+def env_bool(name, default=False):
+    value = os.environ.get(name)
+    if value is None:
+        return default
+    return value.strip().lower() in {"1", "true", "yes", "on"}
+
+
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
+FRONTEND_DIR = BASE_DIR.parent / "frontend"
 
 # Quick-start development settings - unsuitable for production
 # See https://docs.djangoproject.com/en/5.2/howto/deployment/checklist/
 
 # SECURITY WARNING: keep the secret key used in production secret!
-SECRET_KEY = 'django-insecure-$@=o-6nngf^^r#8-8sux-s3ykf@6k1ttjt*%_&yac*$h$lbned'
+SECRET_KEY = os.environ.get(
+    "DJANGO_SECRET_KEY",
+    "django-insecure-$@=o-6nngf^^r#8-8sux-s3ykf@6k1ttjt*%_&yac*$h$lbned",
+)
 
 # SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = True
+DEBUG = env_bool("DJANGO_DEBUG", True)
 
-ALLOWED_HOSTS = []
+# 局域网访问时使用主机 IP 访问，默认允许所有 Host；生产环境可通过环境变量收紧。
+ALLOWED_HOSTS = [
+    host.strip()
+    for host in os.environ.get("DJANGO_ALLOWED_HOSTS", "*").split(",")
+    if host.strip()
+]
+
+CSRF_TRUSTED_ORIGINS = [
+    origin.strip()
+    for origin in os.environ.get("DJANGO_CSRF_TRUSTED_ORIGINS", "").split(",")
+    if origin.strip()
+]
 
 
 # Application definition
@@ -46,12 +69,14 @@ INSTALLED_APPS = [
     "apps.accounts.apps.AccountsConfig",
     "apps.customers.apps.CustomersConfig",
     "apps.workorders.apps.WorkordersConfig",
+    "apps.telemetry.apps.TelemetryConfig",
 ]
 
 
 MIDDLEWARE = [
     "corsheaders.middleware.CorsMiddleware",
     'django.middleware.security.SecurityMiddleware',
+    'whitenoise.middleware.WhiteNoiseMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
@@ -65,7 +90,7 @@ ROOT_URLCONF = 'config.urls'
 TEMPLATES = [
     {
         'BACKEND': 'django.template.backends.django.DjangoTemplates',
-        'DIRS': [],
+        'DIRS': [FRONTEND_DIR / "templates"],
         'APP_DIRS': True,
         'OPTIONS': {
             'context_processors': [
@@ -136,7 +161,22 @@ USE_TZ = True
 # Static files (CSS, JavaScript, Images)
 # https://docs.djangoproject.com/en/5.2/howto/static-files/
 
-STATIC_URL = 'static/'
+STATIC_URL = '/static/'
+STATIC_ROOT = BASE_DIR / "staticfiles"
+STATICFILES_DIRS = [FRONTEND_DIR / "static"]
+
+STORAGES = {
+    "default": {
+        "BACKEND": "django.core.files.storage.FileSystemStorage",
+    },
+    "staticfiles": {
+        "BACKEND": "whitenoise.storage.CompressedStaticFilesStorage",
+    },
+}
+
+# 开发时 WhiteNoise 直接读取静态目录；生产环境（DEBUG=False）先执行 collectstatic。
+WHITENOISE_USE_FINDERS = DEBUG
+WHITENOISE_AUTOREFRESH = DEBUG
 
 # Default primary key field type
 # https://docs.djangoproject.com/en/5.2/ref/settings/#default-auto-field
@@ -169,3 +209,22 @@ REST_FRAMEWORK = {
 # 媒体文件配置
 MEDIA_URL = "/media/"
 MEDIA_ROOT = BASE_DIR / "media"
+
+
+# ---------------------------------------------------------------------------
+# PCB 传感器监控（Linux 采集节点 → Django → 局域网 Web 看板）
+# ---------------------------------------------------------------------------
+
+# Linux 采集端上报时携带的令牌（请求头 X-Ingest-Token 或 Authorization: Bearer）。
+PCB_INGEST_TOKEN = os.environ.get("PCB_INGEST_TOKEN", "pcb-local-dev-token-2026").strip()
+
+# 超过多少秒没有收到心跳就判定 Linux 采集机离线。采集端默认每 2 秒上报一次。
+PCB_DEVICE_OFFLINE_SECONDS = max(
+    int(os.environ.get("PCB_DEVICE_OFFLINE_SECONDS", "15")), 1
+)
+
+# 详情页默认返回的最近采样条数，以及历史数据保留天数。
+PCB_READING_PAGE_SIZE = max(int(os.environ.get("PCB_READING_PAGE_SIZE", "60")), 1)
+PCB_READING_RETENTION_DAYS = max(
+    int(os.environ.get("PCB_READING_RETENTION_DAYS", "7")), 1
+)

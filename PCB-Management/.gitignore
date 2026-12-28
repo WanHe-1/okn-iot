@@ -1,0 +1,16 @@
+# Python 编译缓存
+__pycache__/
+*.py[cod]
+
+# 虚拟环境与前端构建产物（本地生成，不入库）
+.venv/
+backend/staticfiles/
+
+# SQLite 运行期临时文件
+backend/db.sqlite3-journal
+backend/db.sqlite3-wal
+backend/db.sqlite3-shm
+
+# 本地环境配置（不要提交真实令牌/密钥，保留 *.example）
+deployment/server.env
+deployment/agent.env

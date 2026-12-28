@@ -1,0 +1,40 @@
+{% load static %}<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <meta name="theme-color" content="#0f1c2e">
+  <title>{% block title %}PCB 传感器监控{% endblock %}</title>
+  <link rel="icon" type="image/svg+xml" href="{% static 'telemetry/favicon.svg' %}">
+  <link rel="stylesheet" href="{% static 'telemetry/css/app.css' %}">
+</head>
+<body class="{% block body_class %}{% endblock %}">
+  <div class="page-shell">
+    <header class="topbar">
+      <a class="brand" href="{% url 'telemetry:dashboard' %}" aria-label="返回设备总览">
+        <span class="brand-mark" aria-hidden="true">PCB</span>
+        <span class="brand-text">
+          <strong>PCB 传感器监控</strong>
+          <small>Linux 采集节点 · 局域网实时看板</small>
+        </span>
+      </a>
+      <div class="topbar-chip" title="页面每 2 秒自动向后端请求最新数据">
+        <span class="topbar-dot" aria-hidden="true"></span>
+        <span>每 2 秒自动刷新</span>
+      </div>
+    </header>
+
+    <main id="app" class="page-content" data-page="{% block page_name %}{% endblock %}" {% block page_attrs %}{% endblock %}>
+      {% block content %}{% endblock %}
+    </main>
+
+    <footer class="site-footer">
+      <span>PCB Sensor Monitor</span>
+      <span class="footer-sep" aria-hidden="true">/</span>
+      <span>Linux 采集端 → Django 后端 → 局域网 Web 看板</span>
+    </footer>
+  </div>
+  {% block scripts %}{% endblock %}
+</body>
+</html>
