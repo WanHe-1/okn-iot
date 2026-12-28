@@ -31,7 +31,7 @@ urlpatterns = [
     # 工单管理 API
     path("api/v1/", include("apps.workorders.urls")),
 
-    # PCB 传感器监控页面与 API
+    # 设备机台监控页面与 API
     path("", include("apps.telemetry.urls")),
 
     # PCB 测试管理（工单、设备状态、测试结果、控制）

@@ -244,7 +244,7 @@
 
   function renderHeader(device) {
     titleEl.textContent = device.device_id;
-    document.title = `${device.device_id} · PCB 传感器监控`;
+    document.title = `${device.device_id} · 设备机台监控`;
 
     const meta = [device.name, device.location].filter(Boolean).join(" · ");
     subtitleEl.textContent = meta || "Linux 采集节点";

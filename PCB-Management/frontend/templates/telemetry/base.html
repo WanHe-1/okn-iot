@@ -5,23 +5,23 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light">
   <meta name="theme-color" content="#0f1c2e">
-  <title>{% block title %}PCB 传感器监控{% endblock %}</title>
-  <link rel="icon" type="image/svg+xml" href="{% static 'telemetry/favicon.svg' %}">
+  <title>{% block title %}设备机台监控{% endblock %}</title>
+  <link rel="icon" type="image/png" href="{% static 'telemetry/img/okn.png' %}">
   <link rel="stylesheet" href="{% static 'telemetry/css/app.css' %}">
 </head>
 <body class="{% block body_class %}{% endblock %}">
   <div class="page-shell">
     <header class="topbar">
       <a class="brand" href="{% url 'telemetry:dashboard' %}" aria-label="返回设备总览">
-        <span class="brand-mark" aria-hidden="true">PCB</span>
+        <span class="brand-mark" aria-hidden="true"><img src="{% static 'telemetry/img/okn.png' %}" alt=""></span>
         <span class="brand-text">
-          <strong>PCB 传感器监控</strong>
+          <strong>设备机台监控</strong>
           <small>Linux 采集节点 · 局域网实时看板</small>
         </span>
       </a>
       <div class="topbar-actions">
         <nav class="topbar-nav" aria-label="页面导航">
-          <a href="{% url 'telemetry:dashboard' %}" class="{% if request.resolver_match.app_name != 'pcbtest' %}is-active{% endif %}">传感器监控</a>
+          <a href="{% url 'telemetry:dashboard' %}" class="{% if request.resolver_match.app_name != 'pcbtest' %}is-active{% endif %}">设备机台</a>
           <a href="{% url 'pcbtest:testing-page' %}" class="{% if request.resolver_match.app_name == 'pcbtest' %}is-active{% endif %}">测试管理</a>
         </nav>
         <div class="topbar-chip" title="页面每 2 秒自动向后端请求最新数据">

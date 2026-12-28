@@ -217,7 +217,7 @@ class TelemetryApiTests(TestCase):
 
         dashboard = self.client.get("/")
         self.assertEqual(dashboard.status_code, 200)
-        self.assertContains(dashboard, "PCB 传感器监控")
+        self.assertContains(dashboard, "设备机台监控")
         self.assertContains(dashboard, "device-grid")
 
         detail = self.client.get("/devices/PCB-LINUX-01/")

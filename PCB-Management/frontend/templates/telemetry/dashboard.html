@@ -1,18 +1,12 @@
 {% extends "telemetry/base.html" %}
 {% load static %}
 
-{% block title %}设备总览 · PCB 传感器监控{% endblock %}
+{% block title %}设备总览 · 设备机台监控{% endblock %}
 {% block page_name %}dashboard{% endblock %}
 {% block page_attrs %}data-device-list-url="{% url 'telemetry:api-device-list' %}" data-device-base-url="{% url 'telemetry:device-detail' device_id='__DEVICE__' %}"{% endblock %}
 
 {% block content %}
 <section class="hero">
-  <div class="hero-copy">
-    <p class="eyebrow">设备总览</p>
-    <h1>采集节点状态</h1>
-    <p class="hero-lead">每台运行 Linux 采集程序的电脑都会自动出现在这里。点击设备卡片，查看它通过网口采集并上报的 PCB 传感器数据。</p>
-  </div>
-
   <div class="summary-grid" aria-label="设备状态汇总">
     <div class="summary-card">
       <span class="summary-label">节点总数</span>

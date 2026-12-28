@@ -1,7 +1,7 @@
 {% extends "telemetry/base.html" %}
 {% load static %}
 
-{% block title %}设备 {{ device_id }} · PCB 传感器监控{% endblock %}
+{% block title %}设备 {{ device_id }} · 设备机台监控{% endblock %}
 {% block page_name %}device{% endblock %}
 {% block page_attrs %}data-device-id="{{ device_id }}" data-api-url="{% url 'telemetry:api-device-detail' device_id=device_id %}"{% endblock %}
 

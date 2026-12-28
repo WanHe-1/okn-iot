@@ -1,5 +1,5 @@
 /* ==========================================================================
-   PCB 传感器监控 · 局域网看板
+   设备机台监控 · 局域网看板
    ========================================================================== */
 
 :root {
@@ -115,15 +115,15 @@ button {
   width: 48px;
   height: 48px;
   flex: 0 0 48px;
-  border-radius: 15px;
-  background: linear-gradient(145deg, #172b45 0%, #0b1626 100%);
-  color: var(--teal-light);
-  font-family: var(--font-mono);
-  font-size: 0.8rem;
-  font-weight: 700;
-  letter-spacing: 0.04em;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14),
-    0 12px 24px -12px rgba(15, 28, 46, 0.65);
+  border-radius: 10px;
+  overflow: hidden;
+  background: transparent;
+}
+
+.brand-mark img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
 }
 
 .brand-text {
@@ -211,10 +211,7 @@ button {
    -------------------------------------------------------------------------- */
 
 .hero {
-  display: grid;
-  grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
-  gap: 36px;
-  align-items: end;
+  display: block;
   margin-bottom: 42px;
 }
 
@@ -1210,12 +1207,6 @@ button {
    -------------------------------------------------------------------------- */
 
 @media (max-width: 960px) {
-  .hero {
-    grid-template-columns: 1fr;
-    gap: 26px;
-    align-items: start;
-  }
-
   .summary-grid {
     max-width: 520px;
   }
