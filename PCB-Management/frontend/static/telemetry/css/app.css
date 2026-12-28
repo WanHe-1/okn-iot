@@ -151,14 +151,12 @@ button {
 .topbar-chip {
   display: inline-flex;
   align-items: center;
-  gap: 9px;
+  justify-content: center;
   flex: 0 0 auto;
-  padding: 9px 14px;
+  padding: 9px;
   border-radius: 999px;
   border: 1px solid var(--line);
   background: rgba(255, 255, 255, 0.68);
-  color: var(--ink-soft);
-  font-size: 0.78rem;
   font-weight: 600;
   backdrop-filter: blur(8px);
 }
@@ -1251,12 +1249,7 @@ button {
   }
 
   .topbar-chip {
-    padding: 8px 11px;
-    font-size: 0.7rem;
-  }
-
-  .topbar-chip span:last-child {
-    display: none;
+    padding: 8px;
   }
 
   .hero {
