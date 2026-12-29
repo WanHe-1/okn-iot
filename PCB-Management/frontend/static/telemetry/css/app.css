@@ -187,23 +187,6 @@ button {
   min-height: 56vh;
 }
 
-.site-footer {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 8px;
-  margin-top: 44px;
-  padding-top: 20px;
-  border-top: 1px solid var(--line);
-  color: var(--muted-light);
-  font-size: 0.76rem;
-  letter-spacing: 0.02em;
-}
-
-.footer-sep {
-  opacity: 0.5;
-}
-
 /* --------------------------------------------------------------------------
    总览页 · Hero 与统计
    -------------------------------------------------------------------------- */
@@ -781,6 +764,10 @@ button {
   line-height: 1.6;
 }
 
+.detail-actions {
+  margin-top: 18px;
+}
+
 .detail-status {
   width: min(370px, 100%);
   flex: 0 0 auto;
@@ -1337,12 +1324,6 @@ button {
 
   .detail-status {
     width: 100%;
-  }
-
-  .site-footer {
-    margin-top: 32px;
-    font-size: 0.7rem;
-    text-align: center;
   }
 }
 

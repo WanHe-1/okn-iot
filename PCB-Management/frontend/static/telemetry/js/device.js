@@ -19,12 +19,14 @@
 
   const deviceId = root.dataset.deviceId;
   const apiUrl = root.dataset.apiUrl;
+  const dashboardUrl = root.dataset.dashboardUrl;
 
   const titleEl = document.getElementById("device-title");
   const subtitleEl = document.getElementById("device-subtitle");
   const statusWindowEl = document.getElementById("detail-status-window");
   const errorEl = document.getElementById("detail-error");
   const detailContentEl = document.getElementById("detail-content");
+  const deleteBtnEl = document.getElementById("device-delete");
 
   const infoLastSeenEl = document.getElementById("info-last-seen");
   const infoLastSeenAbsEl = document.getElementById("info-last-seen-abs");
@@ -243,10 +245,11 @@
   }
 
   function renderHeader(device) {
-    titleEl.textContent = device.device_id;
-    document.title = `${device.device_id} · 设备机台监控`;
+    const displayName = device.name || device.device_id;
+    titleEl.textContent = displayName;
+    document.title = `${displayName} · 设备机台监控`;
 
-    const meta = [device.name, device.location].filter(Boolean).join(" · ");
+    const meta = [device.location].filter(Boolean).join(" · ");
     subtitleEl.textContent = meta || "Linux 采集节点";
 
     if (device.online) {
@@ -831,6 +834,63 @@
     }
     window.setTimeout(poll, POLL_INTERVAL_MS);
   }
+
+  async function deleteDevice() {
+    const device = state.data ? state.data.device : null;
+    const displayName = device
+      ? device.name || device.device_id
+      : deviceId;
+
+    const confirmed = window.confirm(
+      `确定要删除机台「${displayName}」吗？\n删除后其全部历史采集数据也会一并删除，且无法恢复。`
+    );
+    if (!confirmed) return;
+
+    deleteBtnEl.disabled = true;
+    const controller = new AbortController();
+    const timeoutId = window.setTimeout(
+      () => controller.abort(),
+      REQUEST_TIMEOUT_MS
+    );
+
+    try {
+      const response = await fetch(apiUrl, {
+        method: "DELETE",
+        headers: { Accept: "application/json" },
+        credentials: "same-origin",
+        signal: controller.signal,
+      });
+
+      let payload = null;
+      try {
+        payload = await response.json();
+      } catch (_error) {
+        payload = null;
+      }
+
+      if (!response.ok) {
+        const requestError = new Error(
+          (payload && payload.detail) || `HTTP ${response.status}`
+        );
+        throw requestError;
+      }
+
+      window.location.assign(dashboardUrl);
+    } catch (error) {
+      const message =
+        error && error.name === "AbortError"
+          ? "请求超时"
+          : error && error.message
+            ? error.message
+            : "网络异常";
+      window.alert(`删除失败：${message}`);
+      deleteBtnEl.disabled = false;
+    } finally {
+      window.clearTimeout(timeoutId);
+    }
+  }
+
+  deleteBtnEl.addEventListener("click", deleteDevice);
 
   metricTabsEl.addEventListener("click", (event) => {
     const button = event.target.closest("button[data-metric]");

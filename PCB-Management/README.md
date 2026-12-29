@@ -124,19 +124,19 @@ notepad .\deployment\server.env
 ```powershell
 cd C:\myself\okn-iot\okn-iot\PCB-Management\agent
 ..\backend\.venv\Scripts\python.exe pcb_agent.py `
-  --device-id PCB-LINUX-01 `
+  --device-id DIMM5600-01 `
   --backend-url http://127.0.0.1:8000 `
   --sensor-mode simulate
 ```
 
-约 2 秒后刷新首页，会出现设备卡片 **PCB-LINUX-01** 和“Linux 主机在线”小窗口；点击卡片查看实时传感器数据（温度/湿度/气压/电压/电流）、趋势图和最近记录。按 `Ctrl+C` 停止采集端，约 15 秒后页面会自动变为“Linux 主机离线”。
+约 2 秒后刷新首页，会出现设备卡片 **DIMM5600-01** 和“Linux 主机在线”小窗口；点击卡片查看实时传感器数据（温度/湿度/气压/电压/电流）、趋势图和最近记录。按 `Ctrl+C` 停止采集端，约 15 秒后页面会自动变为“Linux 主机离线”。
 
 Windows 下如果需要在命令行传中文名称/位置，建议用环境变量（避免控制台编码问题）：
 
 ```powershell
 $env:PCB_DEVICE_NAME = "一号测试台"
 $env:PCB_LOCATION = "A 车间 3 号工位"
-..\backend\.venv\Scripts\python.exe pcb_agent.py --device-id PCB-LINUX-01 --backend-url http://127.0.0.1:8000 --sensor-mode simulate
+..\backend\.venv\Scripts\python.exe pcb_agent.py --device-id DIMM5600-01 --backend-url http://127.0.0.1:8000 --sensor-mode simulate
 ```
 
 > 正式在 Linux 采集机上使用时，`--backend-url` 要改成运行后端电脑的局域网 IP，例如 `http://192.168.1.10:8000`，并确保两台机器在同一局域网、后端端口已放行。
@@ -226,8 +226,8 @@ curl http://127.0.0.1:8081/api/latest
 
 | 命令行参数 | 环境变量 | 默认值 | 说明 |
 | --- | --- | --- | --- |
-| `--device-id` | `PCB_DEVICE_ID` | `PCB-LINUX-01` | 设备编号（页面显示）；仅允许字母、数字、`_`、`-`、`.`，长度 1-64，且至少含一个字母或数字 |
-| `--device-name` | `PCB_DEVICE_NAME` | 空 | 设备名称（≤100 字符），仅在后端首次注册且名称为空时写入 |
+| `--device-id` | `PCB_DEVICE_ID` | `DIMM5600-01` | 设备编号（页面显示）；仅允许字母、数字、`_`、`-`、`.`，长度 1-64，且至少含一个字母或数字 |
+| `--device-name` | `PCB_DEVICE_NAME` | `5600-01` | 设备名称（≤100 字符），仅在后端首次注册且名称为空时写入 |
 | `--location` | `PCB_LOCATION` | 空 | 安装位置（≤120 字符），同上 |
 | `--backend-url` | `PCB_BACKEND_URL` | `http://127.0.0.1:8000` | 后端地址，需以 `http://` 或 `https://` 开头 |
 | `--token` | `PCB_INGEST_TOKEN` | `pcb-local-dev-token-2026` | 上报令牌，必须与后端一致；建议只放在环境变量/配置文件中 |
@@ -419,13 +419,13 @@ sudo firewall-cmd --reload
 curl -X POST http://192.168.1.10:8000/api/v1/telemetry/ingest/ \
   -H "Content-Type: application/json" \
   -H "X-Ingest-Token: pcb-local-dev-token-2026" \
-  -d '{"device_id":"PCB-LINUX-01","device_name":"一号测试台","location":"A 车间 3 号工位"}'
+  -d '{"device_id":"DIMM5600-01","device_name":"一号测试台","location":"A 车间 3 号工位"}'
 
 # 上报一次传感器数据（返回 201）
 curl -X POST http://192.168.1.10:8000/api/v1/telemetry/ingest/ \
   -H "Content-Type: application/json" \
   -H "X-Ingest-Token: pcb-local-dev-token-2026" \
-  -d '{"device_id":"PCB-LINUX-01","timestamp":"2026-12-28T10:30:00+08:00","metrics":{"temperature":36.5,"humidity":55.2,"voltage":3.31,"current":0.86}}'
+  -d '{"device_id":"DIMM5600-01","timestamp":"2026-12-28T10:30:00+08:00","metrics":{"temperature":36.5,"humidity":55.2,"voltage":3.31,"current":0.86}}'
 ```
 
 带数据上报的响应示例（201）：
@@ -433,7 +433,7 @@ curl -X POST http://192.168.1.10:8000/api/v1/telemetry/ingest/ \
 ```json
 {
   "ok": true,
-  "device_id": "PCB-LINUX-01",
+  "device_id": "DIMM5600-01",
   "online": true,
   "status": "online",
   "reading_id": 12,
@@ -451,7 +451,7 @@ curl -X POST http://192.168.1.10:8000/api/v1/telemetry/ingest/ \
   "devices": [
     {
       "id": 1,
-      "device_id": "PCB-LINUX-01",
+      "device_id": "DIMM5600-01",
       "name": "一号测试台",
       "location": "A 车间 3 号工位",
       "is_active": true,
@@ -489,7 +489,7 @@ curl -X POST http://192.168.1.10:8000/api/v1/telemetry/ingest/ \
 
 ```json
 {
-  "device": { "device_id": "PCB-LINUX-01", "online": true, "status": "online", "...": "..." },
+  "device": { "device_id": "DIMM5600-01", "online": true, "status": "online", "...": "..." },
   "latest": {
     "id": 12,
     "recorded_at": "2026-12-28T04:53:30.691000Z",

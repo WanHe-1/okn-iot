@@ -80,12 +80,12 @@ def parse_args(argv=None) -> Tuple[AgentConfig, str]:
     )
     parser.add_argument(
         "--device-id",
-        default=os.environ.get("PCB_DEVICE_ID", "PCB-LINUX-01"),
+        default=os.environ.get("PCB_DEVICE_ID", "DIMM5600-01"),
         help="采集机/设备编号，前端页面显示该编号（环境变量 PCB_DEVICE_ID）",
     )
     parser.add_argument(
         "--device-name",
-        default=os.environ.get("PCB_DEVICE_NAME", ""),
+        default=os.environ.get("PCB_DEVICE_NAME", "5600-01"),
         help="设备名称，首次上报时写入后端（环境变量 PCB_DEVICE_NAME）",
     )
     parser.add_argument(

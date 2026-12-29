@@ -16,7 +16,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from .metrics import build_catalog
-from .models import Device, SensorReading
+from .models import DeletedDevice, Device, SensorReading
 from .retention import maybe_prune_old_readings
 
 logger = logging.getLogger(__name__)
@@ -239,6 +239,19 @@ class DeviceDetailView(APIView):
             }
         )
 
+    def delete(self, request, device_id):
+        device = Device.objects.filter(device_id=device_id).first()
+        if device is None:
+            return Response(
+                {"detail": "设备不存在。"},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+
+        device.delete()
+        DeletedDevice.objects.get_or_create(device_id=device_id)
+        logger.info("删除采集设备 %s（含历史数据），并加入黑名单", device_id)
+        return Response({"ok": True, "deleted": device_id})
+
 
 class TelemetryIngestView(APIView):
     """Linux 采集端上报心跳和传感器数据的统一入口。"""
@@ -286,6 +299,12 @@ class TelemetryIngestView(APIView):
                     )
                 },
                 status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        if DeletedDevice.objects.filter(device_id=device_id).exists():
+            return Response(
+                {"detail": f"设备 {device_id} 已被删除，禁止重新注册。"},
+                status=status.HTTP_403_FORBIDDEN,
             )
 
         try:
@@ -357,8 +376,9 @@ def dashboard_page(request):
 
 
 def device_page(request, device_id):
+    device = Device.objects.filter(device_id=device_id).only("name").first()
     return render(
         request,
         "telemetry/device_detail.html",
-        {"device_id": device_id},
+        {"device_id": device_id, "device_name": device.name if device else ""},
     )

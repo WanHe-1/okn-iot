@@ -118,3 +118,25 @@ class SensorReading(models.Model):
 
     def __str__(self):
         return f"{self.device.device_id} @ {self.recorded_at:%Y-%m-%d %H:%M:%S}"
+
+
+class DeletedDevice(models.Model):
+    """记录已被删除的设备编号，用于阻止同名设备被自动重新注册。"""
+
+    device_id = models.CharField(
+        max_length=64,
+        unique=True,
+        verbose_name="设备编号",
+    )
+    deleted_at = models.DateTimeField(
+        auto_now_add=True,
+        verbose_name="删除时间",
+    )
+
+    class Meta:
+        verbose_name = "已删除设备"
+        verbose_name_plural = "已删除设备"
+        ordering = ["deleted_at"]
+
+    def __str__(self):
+        return self.device_id

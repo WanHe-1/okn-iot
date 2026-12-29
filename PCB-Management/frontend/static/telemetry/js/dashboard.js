@@ -128,7 +128,10 @@
 
   function updateCard(card, device) {
     const view = getStatusView(device);
-    const meta = [device.name, device.location].filter(Boolean).join(" · ");
+    const displayName = device.name || device.device_id;
+    const eyebrow = device.name ? "设备名称" : "设备编号";
+    const meta = [device.location].filter(Boolean).join(" · ");
+    const metaFallback = device.name ? "未设置位置" : "未设置名称与位置";
 
     card.href = buildDetailHref(device.device_id);
     const nextClass = `device-card ${view.cardClass}`;
@@ -137,17 +140,17 @@
     }
     card.setAttribute(
       "aria-label",
-      `设备 ${device.device_id}，${view.title}，点击查看传感器数据`
+      `设备 ${displayName}，${view.title}，点击查看传感器数据`
     );
 
     card.innerHTML = `
       <div class="device-card-head">
-        <span class="eyebrow">设备编号</span>
+        <span class="eyebrow">${escapeHtml(eyebrow)}</span>
         <span class="device-open">查看数据 <span aria-hidden="true">→</span></span>
       </div>
-      <div class="device-id">${escapeHtml(device.device_id)}</div>
+      <div class="device-id">${escapeHtml(displayName)}</div>
       <div class="device-meta${meta ? "" : " is-placeholder"}">${escapeHtml(
-        meta || "未设置名称与位置"
+        meta || metaFallback
       )}</div>
       <div class="status-window ${view.windowClass}">
         <div class="status-window-bar" aria-hidden="true">

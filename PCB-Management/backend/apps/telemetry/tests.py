@@ -212,6 +212,33 @@ class TelemetryApiTests(TestCase):
         self.assertEqual(response.status_code, 404)
         self.assertEqual(response.data["detail"], "设备不存在。")
 
+    def test_delete_device_removes_device_and_readings(self):
+        self.ingest(
+            {
+                "device_id": "PCB-LINUX-01",
+                "metrics": {"temperature": 36.5},
+            }
+        )
+        self.assertEqual(Device.objects.filter(device_id="PCB-LINUX-01").count(), 1)
+        self.assertEqual(SensorReading.objects.count(), 1)
+
+        response = self.client.delete(f"{DEVICE_LIST_URL}PCB-LINUX-01/")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data["deleted"], "PCB-LINUX-01")
+        self.assertEqual(Device.objects.filter(device_id="PCB-LINUX-01").count(), 0)
+        self.assertEqual(SensorReading.objects.count(), 0)
+
+        again = self.client.delete(f"{DEVICE_LIST_URL}PCB-LINUX-01/")
+        self.assertEqual(again.status_code, 404)
+
+    def test_deleted_device_cannot_be_re_registered(self):
+        self.ingest({"device_id": "PCB-LINUX-01"})
+        self.client.delete(f"{DEVICE_LIST_URL}PCB-LINUX-01/")
+
+        response = self.ingest({"device_id": "PCB-LINUX-01"})
+        self.assertEqual(response.status_code, 403)
+        self.assertEqual(Device.objects.filter(device_id="PCB-LINUX-01").count(), 0)
+
     def test_dashboard_and_device_pages_render(self):
         self.ingest({"device_id": "PCB-LINUX-01"})
 

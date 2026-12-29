@@ -1,9 +1,9 @@
 {% extends "telemetry/base.html" %}
 {% load static %}
 
-{% block title %}设备 {{ device_id }} · 设备机台监控{% endblock %}
+{% block title %}设备 {{ device_name|default:device_id }} · 设备机台监控{% endblock %}
 {% block page_name %}device{% endblock %}
-{% block page_attrs %}data-device-id="{{ device_id }}" data-api-url="{% url 'telemetry:api-device-detail' device_id=device_id %}"{% endblock %}
+{% block page_attrs %}data-device-id="{{ device_id }}" data-api-url="{% url 'telemetry:api-device-detail' device_id=device_id %}" data-dashboard-url="{% url 'telemetry:dashboard' %}"{% endblock %}
 
 {% block content %}
 <section class="detail-hero">
@@ -12,8 +12,11 @@
       <span aria-hidden="true">←</span> 返回设备列表
     </a>
     <p class="eyebrow">采集节点详情</p>
-    <h1 id="device-title">{{ device_id }}</h1>
+    <h1 id="device-title">{{ device_name|default:device_id }}</h1>
     <p id="device-subtitle" class="detail-subtitle">正在读取设备信息…</p>
+    <div class="detail-actions">
+      <button id="device-delete" type="button" class="btn btn-danger">删除机台</button>
+    </div>
   </div>
 
   <div id="detail-status-window" class="status-window detail-status is-loading" aria-live="polite">
